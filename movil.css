@@ -1,0 +1,11 @@
+/* Solo para el móvil: la puerta de entrada y los bordes del iPhone */
+@supports not (color:light-dark(#000,#fff)){:root{--bg:#fff;--ink:#1b1b1b;--soft:#55524c;--line:#dedbd4;--tone:#f5f4f1;--late-ink:#b3261e;--hoy:#ffe27a}input,select,textarea,button{border-color:#8b877e}}
+html{-webkit-text-size-adjust:100%;height:auto}body{height:auto;min-height:100dvh;-webkit-tap-highlight-color:transparent;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+button,a,summary{touch-action:manipulation}
+header{padding-top:max(10px,env(safe-area-inset-top))}
+.puerta header,.puerta footer{display:none}
+.puerta main{display:grid;place-content:center;min-height:100dvh}.puerta section{display:grid;gap:16px;justify-items:start}.puerta .si{min-height:52px;padding:0 24px;font-size:18px}
+.mal{color:var(--late-ink);font-weight:700}
+#salir{display:block;border:0;margin:0 auto 24px;text-decoration:underline;text-underline-offset:3px;color:var(--soft)}.puerta #salir{display:none}
+#perdido{margin:12px var(--gap);padding:14px;border-radius:10px;background:var(--hoy);color:#1b1b1b;display:grid;gap:8px;justify-items:start}#perdido p{white-space:pre-line;user-select:text}
+@media(max-width:640px){body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}#dicho{bottom:calc(80px + env(safe-area-inset-bottom))}}
