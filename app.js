@@ -1,5 +1,5 @@
 // Las pantallas. Todo sale de las fichas; lo que no está apuntado dice "no consta".
-import { enlace, dia, esFecha, FORMATOS, PRIORIDADES, TEJADOS, seccion, leerExcel, perdidos, pareja } from './nucleo.js?v=d490480d35';
+import { enlace, dia, esFecha, FORMATOS, PRIORIDADES, TEJADOS, seccion, leerExcel, perdidos, pareja } from './nucleo.js?v=3d54b3886a';
 {
 const $ = s => document.querySelector(s), main = $('#main'), caja = $('#caja');
 const h = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);

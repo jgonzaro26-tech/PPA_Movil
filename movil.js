@@ -1,8 +1,8 @@
 // Arranca la app en el móvil: entra con Google, lee el brain de Drive y enseña las mismas pantallas que el programa del ordenador.
-import { Brain } from './nucleo.js?v=d490480d35';
-import { almacenDeDrive } from './drive.js?v=d490480d35';
-import { CLIENTE, CARPETA } from './config.js?v=d490480d35';
-import { corta, entra, vuelta, llave, queda, olvida, yaEntro, correo, sal } from './entrada.js?v=d490480d35';
+import { Brain } from './nucleo.js?v=3d54b3886a';
+import { almacenDeDrive } from './drive.js?v=3d54b3886a';
+import { CLIENTE, CARPETA } from './config.js?v=3d54b3886a';
+import { corta, entra, vuelta, llave, queda, olvida, yaEntro, correo, sal } from './entrada.js?v=3d54b3886a';
 
 const $ = s => document.querySelector(s), main = $('#main'), UN_MINUTO = 60000;
 const el = (tipo, texto, clase) => Object.assign(document.createElement(tipo), { textContent: texto, className: clase ?? '' });
@@ -53,7 +53,7 @@ async function arranca() {
     else if (p) perdido(p, 'Ha pasado demasiado tiempo.');
   } catch { /* sin conexión: lo dirá la pantalla al leer */ if (p) perdido(p, 'No hay conexión.'); }
   document.body.classList.remove('puerta');
-  await import('./app.js?v=d490480d35');
+  await import('./app.js?v=3d54b3886a');
   if (dicho) { $('#dicho').textContent = dicho; setTimeout(() => { if ($('#dicho').textContent === dicho) $('#dicho').textContent = ''; }, 9000); }
   const b = el('button', 'Salir de esta cuenta'); b.id = 'salir'; b.onclick = () => { sal(); location.replace(location.pathname); }; $('#pie').after(b);
 }

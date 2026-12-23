@@ -3,7 +3,7 @@
 //  - cambia la nota que ya existe, sin crear otra copia;
 //  - antes de guardar mira si alguien la ha cambiado;
 //  - solo toca lo que hay dentro de la carpeta permitida.
-import { Aviso, CARPETAS, PLANTILLAS } from './nucleo.js?v=d490480d35';
+import { Aviso, CARPETAS, PLANTILLAS } from './nucleo.js?v=3d54b3886a';
 
 const API = 'https://www.googleapis.com/drive/v3/files', SUBIR = 'https://www.googleapis.com/upload/drive/v3/files';
 const CARPETA = 'application/vnd.google-apps.folder', CAMPOS = 'id,name,parents,md5Checksum,createdTime,capabilities(canEdit)';
