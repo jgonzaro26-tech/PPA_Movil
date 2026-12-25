@@ -1,8 +1,8 @@
 // Arranca la app en el móvil: entra con Google, lee el brain de Drive y enseña las mismas pantallas que el programa del ordenador.
-import { Brain } from './nucleo.js?v=3d54b3886a';
-import { almacenDeDrive } from './drive.js?v=3d54b3886a';
-import { CLIENTE, CARPETA } from './config.js?v=3d54b3886a';
-import { corta, entra, vuelta, llave, queda, olvida, yaEntro, correo, sal } from './entrada.js?v=3d54b3886a';
+import { Brain } from './nucleo.js?v=a8f47d514c';
+import { almacenDeDrive } from './drive.js?v=a8f47d514c';
+import { CLIENTE, CARPETA } from './config.js?v=a8f47d514c';
+import { corta, entra, vuelta, llave, queda, olvida, yaEntro, correo, sal } from './entrada.js?v=a8f47d514c';
 
 const $ = s => document.querySelector(s), main = $('#main'), UN_MINUTO = 60000;
 const el = (tipo, texto, clase) => Object.assign(document.createElement(tipo), { textContent: texto, className: clase ?? '' });
@@ -39,7 +39,12 @@ async function arranca() {
   window.PPA_MOVIL = async (accion, datos) => {
     if (accion === 'brain') {
       if (queda() < UN_MINUTO) { if (rechazos) { puerta('Google ya no acepta la entrada. Vuelve a entrar.'); return new Promise(() => {}); } return renueva(); }
-      const d = await brain.todo(); primera = false; return { ...d, carpeta: CARPETA };
+      const d = await brain.todo(); primera = false; return { ...d, carpeta: CARPETA, ids: !await almacen.faltanIds(d.fichas) };
+    }
+    if (accion === 'ids') {
+      if (queda() < 15 * UN_MINUTO) return renueva({ accion, datos });
+      const pon = t => { const b = $('#f-ids .si') ?? main.querySelector('.vacio'); if (b) b.textContent = t; }, luz = await navigator.wakeLock?.request('screen').catch(() => null);   // que no se apague la pantalla a medias
+      const turno = cola.then(async () => { await brain.persona(datos.quien); return almacen.ponerIds({ quien: datos.quien, hoy: brain.hoy(), avance: (q, n, de) => pon(`${q}… ${n} de ${de}`) }); }).finally(() => luz?.release()); cola = turno.catch(() => {}); return turno;
     }
     if (!['hecha', 'reabrir', 'mover', 'tejado', 'nueva', 'contacto'].includes(accion)) throw Error('No se puede.');
     if (queda() < 2 * UN_MINUTO) return renueva({ accion, datos });   // aún no se ha enviado nada: se guarda al volver
@@ -53,7 +58,7 @@ async function arranca() {
     else if (p) perdido(p, 'Ha pasado demasiado tiempo.');
   } catch { /* sin conexión: lo dirá la pantalla al leer */ if (p) perdido(p, 'No hay conexión.'); }
   document.body.classList.remove('puerta');
-  await import('./app.js?v=3d54b3886a');
+  await import('./app.js?v=a8f47d514c');
   if (dicho) { $('#dicho').textContent = dicho; setTimeout(() => { if ($('#dicho').textContent === dicho) $('#dicho').textContent = ''; }, 9000); }
   const b = el('button', 'Salir de esta cuenta'); b.id = 'salir'; b.onclick = () => { sal(); location.replace(location.pathname); }; $('#pie').after(b);
 }

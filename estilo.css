@@ -81,3 +81,6 @@ footer{max-width:820px;width:100%;margin:0 auto}
 [hidden]{display:none!important}
 footer{border-top:0}
 @media(max-width:640px){nav a{padding:16px 14px}}
+
+#aviso{margin:0;padding:6px 16px;background:#ffe27a;color:#1a1a1a;text-align:center;font-weight:700}
+#sinid{margin:0;padding:10px 16px;background:#fff3c4;color:#1a1a1a;text-align:center}#sinid button{margin-left:8px}

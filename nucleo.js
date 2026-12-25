@@ -93,22 +93,26 @@ const nombreValido = s => s.replace(/[#|^[\]:/\\?*"<>\u0000-\u001f]/g, ' ').repl
 // Cuando Claude cambia una nota en Drive, crea otra igual y tira la vieja. Mientras están las dos, Windows llama "X (1)" a una de ellas.
 export const pareja = nombre => / \(1\)$/.test(nombre) ? nombre.slice(0, -4) : nombre + ' (1)';
 // Cambios del programa que están en la Bitácora y ya no están en el Historial de su ficha: alguien la ha guardado encima.
+export function cuentaCambio(pide, f, suma = 1) {   // pide: ficha → fecha → cuántos cambios tiene que tener su Historial
+  if (f.campos.fuente !== FUENTE || f.campos.accion === 'crear') return;
+  const n = f.campos.ficha_id || enlace(f.campos.ficha), fechas = pide.get(n) ?? new Map(); pide.set(n, fechas);
+  fechas.set(f.campos.fecha, (fechas.get(f.campos.fecha) ?? 0) + suma);
+}
+export function perdidosDe(f, pide) {   // sus cambios, por su ID; los de antes de tenerlo, por su nombre
+  const fechas = new Map(); for (const k of new Set([f.campos.id, f.nombre])) for (const [d, n] of (k && pide.get(k)) || []) fechas.set(d, (fechas.get(d) ?? 0) + n);
+  const lineas = (seccion(f.cuerpo, 'Historial') ?? '').split('\n').filter(l => l.includes(`Fuente: ${FUENTE}`) && !l.includes(': ficha creada'));
+  return [...fechas].filter(([fecha, n]) => lineas.filter(l => l.startsWith(`- ${fecha}: `)).length < n).map(x => x[0]);
+}
 export function perdidos(fichas) {
-  const pide = new Map(), clave = (n, f) => n + '|' + f;
-  for (const f of fichas) if (f.tipo === 'cambio' && f.campos.fuente === FUENTE && f.campos.accion !== 'crear') { const k = clave(enlace(f.campos.ficha), f.campos.fecha); pide.set(k, (pide.get(k) ?? 0) + 1); }
-  const salen = [];
-  for (const f of fichas) {
-    if (f.tipo !== 'tarea') continue;
-    for (const [k, n] of pide) {
-      if (!k.startsWith(f.nombre + '|')) continue;
-      const fecha = k.slice(f.nombre.length + 1), hay = (seccion(f.cuerpo, 'Historial') ?? '').split('\n').filter(l => l.startsWith(`- ${fecha}: `) && l.includes(`Fuente: ${FUENTE}`) && !l.includes(': ficha creada')).length;
-      if (hay < n) salen.push({ ficha: f, fecha });
-    }
-  }
-  return salen;
+  const pide = new Map(); for (const f of fichas) if (f.tipo === 'cambio') cuentaCambio(pide, f);
+  return fichas.flatMap(f => f.tipo === 'tarea' ? perdidosDe(f, pide).map(fecha => ({ ficha: f, fecha })) : []);
 }
 
 // ---------- El brain ----------
+export function fichaDe(ruta, { texto, version }) {
+  const { campos, cuerpo } = leerNota(texto);
+  return campos.tipo ? { ruta, version, nombre: ruta.split('/').pop().replace(/\.md$/, ''), tipo: campos.tipo, campos, cuerpo } : null;
+}
 // almacen: listar() → [ruta], leer(ruta) → {texto, version}, crear(ruta, texto), escribir(ruta, texto, version), quitar(ruta).
 // Si además tiene todas() → [{ ruta, texto, version }], se usa para leer el brain entero de una vez.
 export class Brain {
@@ -119,8 +123,7 @@ export class Brain {
     const fichas = [];
     const notas = this.a.todas ? await this.a.todas() : (await this.a.listar()).map(ruta => ({ ruta }));
     for (const { ruta, ...n } of notas) {
-      const { texto, version } = this.a.todas ? n : await this.a.leer(ruta), { campos, cuerpo } = leerNota(texto);
-      if (campos.tipo) fichas.push({ ruta, version, nombre: ruta.split('/').pop().replace(/\.md$/, ''), tipo: campos.tipo, campos, cuerpo });
+      const f = fichaDe(ruta, this.a.todas ? n : await this.a.leer(ruta)); if (f) fichas.push(f);
     }
     return { fichas, hoy: this.hoy() };
   }
@@ -139,12 +142,18 @@ export class Brain {
     }
     no('Hay demasiadas fichas con ese nombre.');
   }
-  async desdePlantilla(plantilla, campos) {
+  async desdePlantilla(plantilla, campos, fichaId) {
     const { texto } = await this.a.leer(`${PLANTILLAS}/${plantilla}.md`).catch(() => no(`No encuentro la plantilla ${plantilla}.`));
-    return cambiarCampos(texto, campos);
+    const hay = leerNota(texto).campos, ids = {};   // los brains que aún no llevan ID no tienen esos campos en sus plantillas
+    if ('id' in hay) ids.id = crypto.randomUUID();
+    for (const [k, v] of Object.entries(campos)) if (k + '_id' in hay) {   // junto a cada enlace, el ID de su ficha. Si no se sabe, lo completa después el programa del PC
+      const suyos = [v ?? []].flat().map(x => this.a.idDe?.(enlace(x)) ?? ''); ids[k + '_id'] = Array.isArray(v) ? (suyos.some(Boolean) ? suyos.map(x => x || 'falta') : []) : suyos[0] ?? '';
+    }
+    if (fichaId && 'ficha_id' in hay) ids.ficha_id = fichaId;
+    return cambiarCampos(texto, { ...ids, ...campos });
   }
-  async bitacora({ quien, ficha, accion, campo = '', antes = '', despues = '', detalle }) {
-    let t = await this.desdePlantilla('Cambio', { fecha: this.hoy(), quien: `[[${quien}]]`, ficha: `[[${ficha}]]`, accion, campo, antes, despues, fuente: FUENTE });
+  async bitacora({ quien, fichaId = '', ficha, accion, campo = '', antes = '', despues = '', detalle }) {
+    let t = await this.desdePlantilla('Cambio', { fecha: this.hoy(), quien: `[[${quien}]]`, ficha: `[[${ficha}]]`, accion, campo, antes, despues, fuente: FUENTE }, fichaId);
     t = trasTitulo(t, 'Qué cambia', detalle);
     return `${CARPETAS.cambio}/${await this.crearLibre(CARPETAS.cambio, `${this.hoy()} ${quien} - ${ficha}`, t)}.md`;
   }
@@ -157,13 +166,13 @@ export class Brain {
     if (nota.version !== version) no('Alguien ha cambiado esta tarea mientras la mirabas. Ya tienes delante la versión nueva: revísala y vuelve a intentarlo.', 'cambiada');
     const otra = `${CARPETAS.tarea}/${pareja(ruta.split('/').pop().replace(/\.md$/, ''))}.md`;
     if (await this.a.leer(otra).then(() => true, () => false)) no('Hay dos copias de esta tarea: puede que Claude la esté cambiando ahora. Espera un par de minutos. Si sigue igual, avisa a Jaime.', 'dos-copias');
-    const { campos } = leerNota(nota.texto), nombre = ruta.split('/').pop().replace(/\.md$/, ''), lleva = enlace(campos.responsable);
+    const { campos } = leerNota(nota.texto), nombre = ruta.split('/').pop().replace(/\.md$/, ''), lleva = this.a.nombreDe?.(campos.responsable_id) ?? enlace(campos.responsable);
     if (campos.tipo !== 'tarea') no('Esa nota no es una tarea.');
     if (campos.auditoria) no('Esta tarea es de la auditoría: se cierra sola cuando se corrige.');
     if (lleva && lleva !== quien && !deOtro) no('Esta tarea la lleva otra persona. Confirma que está de acuerdo.', 'de-otro');
     const { cambios, linea, bitacora } = preparar(campos);
     const texto = anotarHistorial(cambiarCampos(nota.texto, cambios), `- ${this.hoy()}: ${linea} Quién: [[${quien}]]. Fuente: ${FUENTE}.`);
-    const apunte = await this.bitacora({ quien, ficha: nombre, ...bitacora });
+    const apunte = await this.bitacora({ quien, ficha: nombre, fichaId: campos.id, ...bitacora });
     try { await this.a.escribir(ruta, texto, version); } catch (e) { await this.a.quitar(apunte).catch(() => {}); throw e; }
     return { ficha: nombre, apunte };
   }
@@ -224,7 +233,7 @@ export class Brain {
   }
   async crearFicha(quien, carpeta, nombre, texto, que) {
     const n = await this.crearLibre(carpeta, nombre, anotarHistorial(texto, `- ${this.hoy()}: ficha creada. Quién: [[${quien}]]. Fuente: ${FUENTE}.`));
-    await this.bitacora({ quien, ficha: n, accion: 'crear', detalle: `Se crea ${que}.` });
+    await this.bitacora({ quien, ficha: n, fichaId: leerNota(texto).campos.id, accion: 'crear', detalle: `Se crea ${que}.` });
     return n;
   }
   async textoTarea(t, cliente, origen, fuente) {
